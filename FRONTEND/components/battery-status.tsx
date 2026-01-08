@@ -1,10 +1,12 @@
-
 "use client"
 
 import { useTelemetryStore } from "@/stores/telemetryStore"
 
 export function BatteryStatus() {
-  const { batteryPercent, logs } = useTelemetryStore()
+  const { batteryPercent: rawBatteryPercent, logs } = useTelemetryStore()
+
+  // Default to 0 if undefined or null
+  const batteryPercent = rawBatteryPercent ?? 0
 
   const getBatteryColor = () => {
     if (batteryPercent > 50) return "text-green-400"
@@ -32,6 +34,8 @@ export function BatteryStatus() {
             {batteryPercent.toFixed(1)}%
           </span>
         </div>
+
+        {/* Battery bar */}
         <div className="w-full bg-gray-700 rounded-full h-4 overflow-hidden">
           <div
             className={`h-full transition-all duration-300 ${getBatteryBarColor()}`}
@@ -40,15 +44,17 @@ export function BatteryStatus() {
         </div>
       </div>
 
-      {/* Battery Health Status */}
+      {/* Battery Health */}
       <div className="flex gap-2 mb-4">
-        <div className={`flex-1 px-3 py-2 rounded text-center text-xs font-bold ${
-          batteryPercent > 50
-            ? "bg-green-900 text-green-300"
-            : batteryPercent > 25
-            ? "bg-yellow-900 text-yellow-300"
-            : "bg-red-900 text-red-300"
-        }`}>
+        <div
+          className={`flex-1 px-3 py-2 rounded text-center text-xs font-bold ${
+            batteryPercent > 50
+              ? "bg-green-900 text-green-300"
+              : batteryPercent > 25
+              ? "bg-yellow-900 text-yellow-300"
+              : "bg-red-900 text-red-300"
+          }`}
+        >
           {batteryPercent > 50 ? "✓ Good" : batteryPercent > 25 ? "⚠ Low" : "✕ Critical"}
         </div>
       </div>

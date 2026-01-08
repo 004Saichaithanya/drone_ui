@@ -1,10 +1,10 @@
-
 "use client"
 
 import { useEffect, useRef, useState } from "react"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
 
+// Drone SVG Icon
 const DRONE_ICON_HTML = `
   <svg viewBox="0 0 100 100" width="32" height="32">
     <circle cx="50" cy="50" r="8" fill="#00FF00" stroke="#00AA00" stroke-width="2"/>
@@ -20,9 +20,9 @@ const DRONE_ICON_HTML = `
 `
 
 export interface GCSMapClientProps {
-  latitude: number
-  longitude: number
-  altitude: number
+  latitude?: number
+  longitude?: number
+  altitude?: number
 }
 
 export function GCSMapClient({ latitude, longitude, altitude }: GCSMapClientProps) {
@@ -30,17 +30,17 @@ export function GCSMapClient({ latitude, longitude, altitude }: GCSMapClientProp
   const map = useRef<L.Map | null>(null)
   const droneMarker = useRef<L.Marker | null>(null)
   const [mapReady, setMapReady] = useState(false)
-  const previousPos = useRef({ lat: latitude || 28.545, lon: longitude || 77.192 })
+  const previousPos = useRef({ lat: latitude ?? 28.545, lon: longitude ?? 77.192 })
 
   // Initialize map
   useEffect(() => {
     if (!mapContainer.current || map.current) return
 
     try {
-      // Create map
-      const startLat = latitude || 28.545
-      const startLon = longitude || 77.192
-      
+      const startLat = latitude ?? 28.545
+      const startLon = longitude ?? 77.192
+      const startAlt = altitude ?? 0
+
       map.current = L.map(mapContainer.current, {
         center: [startLat, startLon],
         zoom: 18,
@@ -48,14 +48,12 @@ export function GCSMapClient({ latitude, longitude, altitude }: GCSMapClientProp
         zoomControl: true,
       })
 
-      // Add tile layer
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "&copy; OpenStreetMap",
         maxZoom: 19,
         minZoom: 1,
       }).addTo(map.current)
 
-      // Create drone marker with custom icon
       const droneIcon = L.divIcon({
         html: `<div style="display: flex; align-items: center; justify-content: center;">${DRONE_ICON_HTML}</div>`,
         iconSize: [32, 32],
@@ -64,17 +62,14 @@ export function GCSMapClient({ latitude, longitude, altitude }: GCSMapClientProp
         className: "drone-marker",
       })
 
-      droneMarker.current = L.marker([startLat, startLon], {
-        icon: droneIcon,
-        title: "Drone Position",
-      })
+      droneMarker.current = L.marker([startLat, startLon], { icon: droneIcon, title: "Drone Position" })
         .addTo(map.current)
         .bindPopup(
           `<div style="font-size: 12px; color: #000;">
             <b>DRONE</b><br/>
             Lat: ${startLat.toFixed(4)}<br/>
             Lon: ${startLon.toFixed(4)}<br/>
-            Alt: ${altitude.toFixed(1)}m
+            Alt: ${startAlt.toFixed(1)}m
           </div>`
         )
 
@@ -83,14 +78,15 @@ export function GCSMapClient({ latitude, longitude, altitude }: GCSMapClientProp
     } catch (error) {
       console.error("[Map] Failed to initialize:", error)
     }
-  }, [])
+  }, [latitude, longitude, altitude])
 
-  // Update drone position with smooth animation
+  // Update drone position
   useEffect(() => {
     if (!map.current || !droneMarker.current || !mapReady) return
 
-    const currentLat = latitude || previousPos.current.lat
-    const currentLon = longitude || previousPos.current.lon
+    const currentLat = latitude ?? previousPos.current.lat
+    const currentLon = longitude ?? previousPos.current.lon
+    const currentAlt = altitude ?? 0
 
     const hasLocationChanged =
       Math.abs(currentLat - previousPos.current.lat) > 0.00001 ||
@@ -99,31 +95,23 @@ export function GCSMapClient({ latitude, longitude, altitude }: GCSMapClientProp
     if (hasLocationChanged && droneMarker.current) {
       const startPos = droneMarker.current.getLatLng()
       const endPos = { lat: currentLat, lng: currentLon }
-      const duration = 500
+      const duration = 500 // ms
 
       const startTime = Date.now()
       const animationInterval = setInterval(() => {
         const elapsed = Date.now() - startTime
         const progress = Math.min(elapsed / duration, 1)
-        const easeProgress = 1 - (1 - progress) * (1 - progress)
+        const easeProgress = 1 - (1 - progress) * (1 - progress) // easeOutQuad
 
         const interpolatedLat = startPos.lat + (endPos.lat - startPos.lat) * easeProgress
         const interpolatedLng = startPos.lng + (endPos.lng - startPos.lng) * easeProgress
 
         droneMarker.current?.setLatLng([interpolatedLat, interpolatedLng])
 
-        if (progress === 1) {
-          clearInterval(animationInterval)
-        }
+        if (progress === 1) clearInterval(animationInterval)
       }, 16)
 
-      if (map.current) {
-        map.current.setView([currentLat, currentLon], map.current.getZoom(), {
-          animate: true,
-          duration: 0.5,
-        })
-      }
-
+      map.current.setView([currentLat, currentLon], map.current.getZoom(), { animate: true, duration: 0.5 })
       previousPos.current = { lat: currentLat, lon: currentLon }
     }
 
@@ -134,7 +122,7 @@ export function GCSMapClient({ latitude, longitude, altitude }: GCSMapClientProp
           <b>DRONE</b><br/>
           Lat: ${currentLat.toFixed(4)}<br/>
           Lon: ${currentLon.toFixed(4)}<br/>
-          Alt: ${altitude.toFixed(1)}m
+          Alt: ${currentAlt.toFixed(1)}m
         </div>`
       )
     }
@@ -143,11 +131,7 @@ export function GCSMapClient({ latitude, longitude, altitude }: GCSMapClientProp
   return (
     <div
       ref={mapContainer}
-      style={{
-        width: "100%",
-        height: "100%",
-        position: "relative",
-      }}
+      style={{ width: "100%", height: "100%", position: "relative" }}
       className="bg-gray-800"
     />
   )
