@@ -1,151 +1,57 @@
-import { create } from "zustand";
+import { create } from "zustand"
 
-/* ---------- Types ---------- */
+interface TelemetryState {
+  droneGps: { lat: number; lon: number; alt: number }
+  speed: number
+  heading: number
+  pitch: number
+  roll: number
+  droneArmed: boolean
+  droneFlying: boolean
+  batteryPercent: number
+  humanDetected: boolean
+  detectionCount: number
+  logs: Array<{ timestamp: string; message: string }>
+  missionState?: string
+  setState: (state: Partial<TelemetryState>) => void
+  sendCommand: (command: string) => void
+  addLog: (message: string) => void
+}
 
-type GPS = {
-  lat: number;
-  lon: number;
-  alt: number;
-};
-
-type Person = {
-  id: number;
-  lat: number;
-  lon: number;
-  delivered: boolean;
-};
-
-type LogSource = "DRONE" | "VTOL" | "SYSTEM";
-type LogLevel = "INFO" | "WARN" | "ERROR";
-
-type LogEntry = {
-  time: string;
-  source: LogSource;
-  level: LogLevel;
-  message: string;
-};
-
-type TelemetryState = {
-  /* Time */
-  time: string;
-
-  /* Position */
-  droneGps: GPS;
-  vtolGps: GPS;
-
-  /* Attitude */
-  roll: number;
-  pitch: number;
-  yaw: number;
-
-  /* Motion */
-  speed: number;
-  heading: number;
-
-  /* Power */
-  batteryVoltage: number;
-  mode: string;
-
-  /* Status */
-  vtolArmed: boolean;
-  droneArmed: boolean;
-  vtolFlying: boolean;
-  droneFlying: boolean;
-
-  /* Raw person detection (from backend) */
-  personDetected: 0 | 1;
-  personLat: number | null;
-  personLon: number | null;
-  detectionConfidence: number | null;
-
-  /* Mission-level persons (persistent) */
-  persons: Person[];
-
-  /* Logs */
-  logs: LogEntry[];
-  addLog: (log: LogEntry) => void;
-
-
-  /* Actions */
-  setState: (p: Partial<TelemetryState>) => void;
-  addPerson: (lat: number, lon: number) => void;
-  markDelivered: (id: number) => void;
-};
-
-/* ---------- Store ---------- */
-
-export const useTelemetryStore = create<TelemetryState>((set, get) => ({
-  /* Time */
-  time: "",
-
-  /* Position */
-  droneGps: { lat: 28.545, lon: 77.192, alt: 120 },
-  vtolGps: { lat: 28.546, lon: 77.191, alt: 0 },
-
-  /* Attitude */
-  roll: 0,
-  pitch: 0,
-  yaw: 0,
-
-  /* Motion */
+export const useTelemetryStore = create<TelemetryState>((set) => ({
+  droneGps: { lat: 37.7749, lon: -122.4194, alt: 0 },
   speed: 0,
   heading: 0,
-
-  /* Power */
-  batteryVoltage: 12.6,
-  mode: "AUTO",
-
-  /* Status */
-  vtolArmed: false,
+  pitch: 0,
+  roll: 0,
   droneArmed: false,
-  vtolFlying: false,
   droneFlying: false,
-
-  /* Raw person detection */
-  personDetected: 0,
-  personLat: null,
-  personLon: null,
-  detectionConfidence: null,
-
-  /* Mission persons */
-  persons: [],
-
-  /* Logs */
+  batteryPercent: 100,
+  humanDetected: false,
+  detectionCount: 0,
   logs: [],
+  missionState: "IDLE",
 
-  addLog: (log) =>
-    set((state) => ({
-      logs: [...state.logs, log].slice(-200),
-    })),
-
-
-  /* Generic backend-style updater */
-  setState: (p) =>
+  setState: (newState) =>
     set((state) => ({
       ...state,
-      ...p,
-    })),
-  
-  
-  /* Add persistent person */
-  addPerson: (lat, lon) =>
-    set((state) => ({
-      persons: [
-        ...state.persons,
-        {
-          id: state.persons.length + 1,
-          lat,
-          lon,
-          delivered: false,
-        },
-      ],
+      ...newState,
     })),
 
-  /* Mark delivery complete */
-  markDelivered: (id) =>
-    set((state) => ({
-      persons: state.persons.map((p) =>
-        p.id === id ? { ...p, delivered: true } : p
-      ),
-    })),
-}));
+  sendCommand: (command) => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("sendCommand", { detail: { command } })
+      )
+    }
+  },
+
+  addLog: (message) =>
+    set((state) => {
+      const timestamp = new Date().toLocaleTimeString()
+      const newLogs = [...state.logs, { timestamp, message }]
+      return {
+        logs: newLogs.slice(-200),
+      }
+    }),
+}))

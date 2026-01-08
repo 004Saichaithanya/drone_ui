@@ -1,5 +1,11 @@
-import GCSClientRoot from "@/components/GCSClientRoot";
+"use client"
+
+import { useWebSocketClient } from "@/hooks/useWebSocketClient"
+import GroundControlStation from "@/components/ground-control-station"
 
 export default function Page() {
-  return <GCSClientRoot />;
+  // Initialize WebSocket connection
+  useWebSocketClient()
+
+  return <GroundControlStation />
 }

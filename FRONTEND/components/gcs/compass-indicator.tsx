@@ -1,51 +1,93 @@
+
 "use client"
 
-interface CompassIndicatorProps {
+export interface CompassIndicatorProps {
   heading: number
 }
 
 export function CompassIndicator({ heading }: CompassIndicatorProps) {
-  const directions = [
-    { label: "N", deg: 0 },
-    { label: "NE", deg: 45 },
-    { label: "E", deg: 90 },
-    { label: "SE", deg: 135 },
-    { label: "S", deg: 180 },
-    { label: "SW", deg: 225 },
-    { label: "W", deg: 270 },
-    { label: "NW", deg: 315 },
-  ]
+  const normalizedHeading = ((heading % 360) + 360) % 360
 
   return (
-    <div className="bg-[#2a4a6a] h-8 relative overflow-hidden rounded-t w-full">
-      {/* Compass tape */}
-      <div
-        className="absolute h-full flex items-center whitespace-nowrap"
-        style={{
-          transform: `translateX(calc(50% - ${(heading / 360) * 100}%))`,
-        }}
-      >
-        {[-360, 0, 360].map((offset) => (
-          <div key={offset} className="flex">
-            {Array.from({ length: 37 }).map((_, i) => {
-              const deg = i * 10 + offset
-              const dir = directions.find((d) => d.deg === (deg + 360) % 360)
-              return (
-                <div key={deg} className="w-6 text-center">
-                  <div className="text-[10px] text-white font-bold">
-                    {dir ? dir.label : deg % 30 === 0 ? (deg + 360) % 360 : ""}
-                  </div>
-                  <div className={`h-2 w-px mx-auto ${deg % 30 === 0 ? "bg-white" : "bg-gray-400"}`} />
-                </div>
-              )
-            })}
-          </div>
-        ))}
-      </div>
+    <svg viewBox="0 0 300 150" className="w-full h-full" style={{ background: "#1a1a1a" }}>
+      {/* Compass rose background */}
+      <defs>
+        <linearGradient id="compassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style={{ stopColor: "#2a2a2a", stopOpacity: 1 }} />
+          <stop offset="100%" style={{ stopColor: "#1a1a1a", stopOpacity: 1 }} />
+        </linearGradient>
+      </defs>
 
-      {/* Center marker */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-orange-500" />
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-b-4 border-transparent border-b-white" />
-    </div>
+      <rect width="300" height="150" fill="url(#compassGrad)" />
+
+      {/* Cardinal directions */}
+      <g transform="translate(150, 75)">
+        {/* Compass circle */}
+        <circle r="70" fill="none" stroke="#00FF00" strokeWidth="2" />
+
+        {/* Degree markers */}
+        {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => {
+          const rad = (deg * Math.PI) / 180
+          const x1 = 65 * Math.cos(rad)
+          const y1 = 65 * Math.sin(rad)
+          const x2 = 70 * Math.cos(rad)
+          const y2 = 70 * Math.sin(rad)
+
+          let label = ""
+          if (deg === 0) label = "N"
+          else if (deg === 90) label = "E"
+          else if (deg === 180) label = "S"
+          else if (deg === 270) label = "W"
+          else label = (deg / 10).toString()
+
+          return (
+            <g key={deg}>
+              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#00FF00" strokeWidth="1" />
+              {[0, 90, 180, 270].includes(deg) && (
+                <text
+                  x={80 * Math.cos(rad)}
+                  y={80 * Math.sin(rad)}
+                  fill="#00FF00"
+                  fontSize="14"
+                  fontWeight="bold"
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {label}
+                </text>
+              )}
+            </g>
+          )
+        })}
+
+        {/* Heading pointer (triangle) */}
+        <polygon
+          points="0,-60 -8,-40 8,-40"
+          fill="#FF00FF"
+          stroke="#FF00FF"
+          transform={`rotate(${normalizedHeading})`}
+        />
+
+        {/* Center circle */}
+        <circle r="5" fill="#FF00FF" />
+
+        {/* Heading text */}
+        <text
+          y="50"
+          fill="#00FF00"
+          fontSize="16"
+          fontWeight="bold"
+          textAnchor="middle"
+          dominantBaseline="central"
+        >
+          {normalizedHeading.toFixed(0)}°
+        </text>
+      </g>
+
+      {/* Label */}
+      <text x="150" y="20" fill="#00FF00" fontSize="12" fontWeight="bold" textAnchor="middle">
+        HEADING
+      </text>
+    </svg>
   )
 }

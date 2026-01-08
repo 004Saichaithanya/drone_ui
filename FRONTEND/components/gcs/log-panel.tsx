@@ -1,61 +1,57 @@
-"use client";
 
-import { useMemo } from "react";
-import { useTelemetryStore } from "@/stores/telemetryStore";
+"use client"
+
+import { useMemo, useRef, useEffect } from "react"
+import { useTelemetryStore } from "@/stores/telemetryStore"
 
 interface LogPanelProps {
-  type: "vtol" | "drone";
+  type?: "drone" | "combined"
 }
 
-export function LogPanel({ type }: LogPanelProps) {
-  const source = type === "vtol" ? "VTOL" : "DRONE";
+export function LogPanel({ type = "combined" }: LogPanelProps) {
+  const logs = useTelemetryStore((s) => s.logs)
+  const logsEndRef = useRef<HTMLDivElement>(null)
 
-  const logs = useTelemetryStore((s) => s.logs);
-  const filteredLogs = useMemo(
-    () => logs.filter((log) => log.source === source),
-    [logs, source]
-  );
+  const filteredLogs = useMemo(() => {
+    if (type === "combined") return logs
+    return logs.filter((log) => log.source === (type === "drone" ? "DRONE" : "GROUND"))
+  }, [logs, type])
+
+  // Auto-scroll to bottom
+  useEffect(() => {
+    logsEndRef.current?.scrollIntoView({ behavior: "smooth" })
+  }, [filteredLogs])
 
   return (
-    <div className="bg-black text-[8px] font-mono overflow-auto h-full">
-      <table className="w-full">
-        <thead className="sticky top-0 bg-gray-900">
-          <tr className="text-gray-400">
-            <th className="px-1 text-left">Time</th>
-            <th className="px-1 text-left">Source</th>
-            <th className="px-1 text-left">Message</th>
-            <th className="px-1 text-center">Level</th>
-          </tr>
-        </thead>
+    <div className="h-full bg-black text-[11px] font-mono overflow-y-auto flex flex-col">
+      {filteredLogs.map((log, i) => (
+        <div
+          key={i}
+          className={`px-2 py-0.5 border-b border-gray-700 ${
+            log.level === "ERROR"
+              ? "bg-red-900 text-red-200"
+              : log.level === "WARN"
+              ? "bg-yellow-900 text-yellow-200"
+              : log.source === "GROUND"
+              ? "bg-blue-900 text-blue-200"
+              : "bg-gray-900 text-green-400"
+          }`}
+        >
+          <span className="text-gray-500">[{log.time}]</span>
+          <span className="text-blue-400"> {log.source}</span>
+          <span className={log.level === "ERROR" ? "text-red-300" : log.level === "WARN" ? "text-yellow-300" : ""}>
+            : {log.message}
+          </span>
+        </div>
+      ))}
 
-        <tbody>
-          {filteredLogs.map((log, i) => (
-            <tr
-              key={i}
-              className={`hover:bg-gray-900 ${
-                log.level === "ERROR"
-                  ? "text-red-400"
-                  : log.level === "WARN"
-                  ? "text-yellow-400"
-                  : "text-green-400"
-              }`}
-            >
-              <td className="px-1 whitespace-nowrap">{log.time}</td>
-              <td className="px-1">{log.source}</td>
-              <td className="px-1">{log.message}</td>
-              <td className="px-1 text-center">{log.level}</td>
-            </tr>
-          ))}
+      {filteredLogs.length === 0 && (
+        <div className="flex items-center justify-center h-full text-gray-500">
+          <div>No logs yet...</div>
+        </div>
+      )}
 
-          {logs.length === 0 && (
-            <tr className="text-gray-500">
-              <td colSpan={4} className="px-2 py-2 text-center">
-                No logs available
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      <div ref={logsEndRef} />
     </div>
-  );
+  )
 }
